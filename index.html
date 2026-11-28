@@ -110,15 +110,13 @@ a{color:var(--accent)}
       <label for="f-nation">Nation</label>
       <select id="f-nation"></select>
       <label for="f-name">Nom (facultatif)</label>
-      <input id="f-name" placeholder="ex. Pass, étape 4">
-      <label class="chip" style="margin-top:10px;display:inline-flex"><input type="checkbox" id="f-clan"> Mission de clan (la même pour tout le clan)</label>
+      <input id="f-name" placeholder="ex. étape 4">
+      <label for="f-cat">Catégorie</label>
+      <select id="f-cat"><option value="clan">Clan</option><option value="pass">Pass</option><option value="jour">Mission du jour</option><option value="">Autre</option></select>
       <div style="margin-top:12px"><button class="main" id="b-add">Ajouter</button></div>
     </details>
-    <div style="margin-top:12px" class="row">
-      <button id="b-share" style="flex:1 1 auto">Envoyer la page aux amis</button>
-      <button id="b-share-clan" style="flex:1 1 auto">Envoyer les missions de clan</button>
-    </div>
-    <p class="help">Chacun garde ses propres missions et sa progression. « Missions de clan » ajoute seulement celles cochées « de clan » à la liste de l'ami.</p>
+    <div style="margin-top:12px"><button id="b-share">Envoyer la page aux amis</button></div>
+    <p class="help">Chaque joueur entre ses propres missions : elles restent enregistrées sous son pseudo.</p>
     <div class="msg" id="m-share"></div>
   </div>
 
@@ -160,6 +158,8 @@ const KINDS = {
   winsurv:  { label:'Gagner en survivant',                      stat:'win_and_survived', unit:'victoires + survie' },
   hits:     { label:'Toucher des ennemis (nombre de coups)',    stat:'hits',         unit:'coups au but' },
 };
+const CATS = { clan:'Clan', pass:'Pass', jour:'Jour' };
+const catOf = m => m.cat != null ? m.cat : (m.clan ? 'clan' : '');
 const PCT_STATS = ['wins','survived_battles','win_and_survived'];
 const TYPES = { lightTank:'Léger', mediumTank:'Moyen', heavyTank:'Lourd', 'AT-SPG':'Chasseur' };
 const NATIONS = { '':'Toutes', ussr:'URSS', germany:'Allemagne', usa:'USA', uk:'Royaume-Uni', france:'France',
@@ -212,17 +212,11 @@ function readShareLink(){
   return note;
 }
 
-async function share(withMissions){
+async function share(){
   const key = $id('appid').value.trim();
   const msg = $id('m-share');
-  let hash = key ? 'k=' + encodeURIComponent(key) : '';
-  let text = 'Trouve tes meilleurs chars pour tes missions Blitz :';
-  if(withMissions){
-    const sel = missions.filter(m => m.clan);
-    if(!sel.length){ msg.className='msg err'; msg.textContent = 'Coche d\'abord « mission de clan » sur les missions à partager.'; return; }
-    hash += (hash ? '&' : '') + 'm=' + b64e(JSON.stringify(sel.map(({done, ...rest}) => rest)));   // sans ta progression
-    text = 'Missions de clan à ajouter à ta liste :';
-  }
+  const hash = key ? 'k=' + encodeURIComponent(key) : '';
+  const text = 'Trouve tes meilleurs chars pour tes missions Blitz :';
   const url = location.origin + location.pathname + (hash ? '#' + hash : '');
   try{
     if(navigator.share){ await navigator.share({ title:'Missions Blitz', text, url }); msg.textContent=''; return; }
@@ -230,8 +224,7 @@ async function share(withMissions){
   try{ await navigator.clipboard.writeText(url); msg.className='msg ok'; msg.textContent = 'Lien copié : colle-le sur Discord ou WhatsApp.'; }
   catch(e){ msg.className='msg'; msg.innerHTML = 'Copie ce lien : <input readonly value="' + esc(url) + '">'; }
 }
-$id('b-share').addEventListener('click', () => share(false));
-$id('b-share-clan').addEventListener('click', () => share(true));
+$id('b-share').addEventListener('click', share);
 
 /* ---------------- Appels API ---------------- */
 async function api(path, params){
@@ -366,12 +359,14 @@ function condText(m){
 function renderMissions(){
   const box = $id('missions');
   if(!missions.length){ box.innerHTML = '<div class="empty">Aucune mission pour l\'instant.</div>'; return; }
-  box.innerHTML = missions.map((m, i) => {
+  const order = { clan:0, pass:1, jour:2, '':3 };
+  const idx = missions.map((m, i) => i).sort((a, b) => order[catOf(missions[a])] - order[catOf(missions[b])]);
+  box.innerHTML = idx.map(i => { const m = missions[i];
     const k = KINDS[m.kind], left = Math.max(0, m.target - (m.done||0));
     const p = Math.min(1, (m.done||0) / m.target);
     return `<div class="mission">
       <div class="mhead"><div>
-        <div class="mtitle">${title(m)}${m.clan ? ' <span class="chip" style="padding:1px 8px;font-size:11px">clan</span>' : ''}</div>
+        <div class="mtitle">${title(m)}${catOf(m) ? ' <span class="chip" style="padding:1px 8px;font-size:11px">' + CATS[catOf(m)] + '</span>' : ''}</div>
         <div class="mcond">${condText(m)}${k.one ? '' : ` · ${(m.done||0).toLocaleString('fr')} / ${m.target.toLocaleString('fr')} ${k.unit}`}</div>
       </div>
       <button class="small" data-del="${i}" aria-label="Supprimer">✕</button></div>
@@ -457,9 +452,8 @@ $id('b-add').addEventListener('click', () => {
   const kind = $id('f-type').value;
   missions.push({ kind, target, done: KINDS[kind].one ? 0 : (parseInt($id('f-done').value, 10) || 0), tmin, tmax,
     types: [...document.querySelectorAll('#f-types input:checked')].map(x => x.value),
-    nation: $id('f-nation').value, name: $id('f-name').value.trim(), clan: $id('f-clan').checked });
+    nation: $id('f-nation').value, name: $id('f-name').value.trim(), cat: $id('f-cat').value });
   saveM();
-  $id('f-clan').checked = false;
   $id('f-target').value = ''; $id('f-done').value = 0; $id('f-name').value = '';
   document.querySelectorAll('#f-types input').forEach(x => x.checked = false);
   $id('d-add').open = false;
