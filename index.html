@@ -157,6 +157,9 @@ const KINDS = {
   wins:     { label:'Remporter des batailles',                  stat:'wins',         unit:'victoires' },
   streak:   { label:'Remporter X batailles consécutives',       stat:'wins',         unit:'victoires d\'affilée', one:true, streak:true },
   battles:  { label:'Disputer des batailles',                   stat:'battles',      unit:'batailles' },
+  pwins:    { label:'Gagner des batailles en peloton avec ton camarade de clan', stat:'wins', unit:'victoires', mode:'platoon' },
+  pfrags:   { label:'Détruire des chars avec ton camarade de clan en peloton',   stat:'frags', unit:'chars détruits', mode:'platoon' },
+  pdamage:  { label:'Infliger des dégâts avec ton camarade de clan en peloton',  stat:'damage_dealt', unit:'dégâts', mode:'platoon' },
   frags:    { label:'Détruire des chars (au total)',            stat:'frags',        unit:'chars détruits' },
   frags1:   { label:'Détruire X chars en une bataille',         stat:'frags',        unit:'chars détruits', one:true },
   mastery:  { label:'Gagner des insignes de maîtrise (Classe III ou mieux)', stat:'mastery', unit:'insignes' },
@@ -500,7 +503,7 @@ $id('b-add').addEventListener('click', () => {
   const kind = $id('f-type').value;
   missions.push({ kind, target, done: KINDS[kind].one ? 0 : (parseInt($id('f-done').value, 10) || 0), tmin, tmax,
     types: [...document.querySelectorAll('#f-types input:checked')].map(x => x.value),
-    nation: $id('f-nation').value, name: $id('f-name').value.trim(), cat: $id('f-cat').value, mode: $id('f-mode').value });
+    nation: $id('f-nation').value, name: $id('f-name').value.trim(), cat: $id('f-cat').value, mode: $id('f-mode').value || KINDS[kind].mode || '' });
   $id('f-mode').value = '';
   saveM();
   $id('f-target').value = ''; $id('f-done').value = 0; $id('f-name').value = '';
