@@ -162,6 +162,13 @@ const KINDS = {
   pdamage:  { label:'Infliger des dégâts avec ton camarade de clan en peloton',  stat:'damage_dealt', unit:'dégâts', mode:'platoon' },
   frags:    { label:'Détruire des chars (au total)',            stat:'frags',        unit:'chars détruits' },
   frags1:   { label:'Détruire X chars en une bataille',         stat:'frags',        unit:'chars détruits', one:true },
+  // L'API ne dit pas quel type de char ennemi a été détruit : on estime avec la part
+  // habituelle de chaque type dans l'équipe adverse.
+  fragsTD:  { label:'Détruire des chasseurs de chars',          stat:'frags', unit:'chasseurs détruits', share:0.20 },
+  fragsLT:  { label:'Détruire des chars légers',                stat:'frags', unit:'légers détruits',    share:0.15 },
+  fragsMT:  { label:'Détruire des chars moyens',                stat:'frags', unit:'moyens détruits',    share:0.35 },
+  fragsHT:  { label:'Détruire des chars lourds',                stat:'frags', unit:'lourds détruits',    share:0.30 },
+  fragsLM:  { label:'Détruire des chars légers ou moyens',      stat:'frags', unit:'chars détruits',     share:0.50 },
   mastery:  { label:'Gagner des insignes de maîtrise (Classe III ou mieux)', stat:'mastery', unit:'insignes' },
   mastery2: { label:'Gagner des insignes de maîtrise (Classe II ou mieux)',  stat:'mastery2', unit:'insignes' },
   spotted:  { label:'Repérer des chars (au total)',             stat:'spotted',      unit:'chars repérés' },
@@ -385,7 +392,7 @@ function battlesNeeded(t, m){
   }
   if(kind.one){ const p = chancePerBattle(t, m); return p > 1e-6 ? 1/p : Infinity; }
   const left = Math.max(0, m.target - (m.done || 0));
-  return left / Math.max(rate(t, kind.stat), 1e-9);
+  return left / Math.max(rate(t, kind.stat) * (kind.share || 1), 1e-9);
 }
 function eligible(t, m){
   return !hidden.has(t.id) && t.tier >= m.tmin && t.tier <= m.tmax
@@ -452,11 +459,12 @@ function renderAdvice(){
   for(const m of missions){
     const k = KINDS[m.kind];
     const list = data.tanks.filter(t => eligible(t, m))
-      .map(t => ({ t, b: battlesNeeded(t, m), p: k.one ? chancePerBattle(t, m) : null, r: rate(t, k.stat) }))
+      .map(t => ({ t, b: battlesNeeded(t, m), p: k.one ? chancePerBattle(t, m) : null, r: rate(t, k.stat) * (k.share || 1) }))
       .sort((a, b) => a.b - b.b).slice(0, 6);
     html += `<div class="mission"><div class="mtitle">${title(m)}</div><div class="mcond">${condText(m)}</div>`;
     if(!list.length){ html += '<div class="empty">Aucun char joué ne remplit ces conditions.</div></div>'; continue; }
-    if(m.mode) html += `<div class="few">Les stats Wargaming mélangent tous les modes : classement valable, chiffres approximatifs pour ${esc(MODES[m.mode])}.</div>`;
+    if(k.share) html += `<div class="few">Estimation : l'API ne dit pas quels types de chars tu détruis, on compte la part habituelle de ce type dans l'équipe adverse.</div>`;
+    if(m.mode) html +=`<div class="few">Les stats Wargaming mélangent tous les modes : classement valable, chiffres approximatifs pour ${esc(MODES[m.mode])}.</div>`;
     html += `<table><tr><th>Char</th><th class="num">${k.streak ? 'Victoires' : k.one ? 'Chance / bataille' : PCT_STATS.includes(k.stat) && k.stat !== 'wins' ? 'Chance / bataille' : 'Moy. / bataille'}</th><th class="num">Batailles estimées</th><th></th></tr>
       ${list.map((x, i) => `<tr>
         <td>${i===0?'<span class="best">':''}<span class="tier">${ROMAN[x.t.tier]}</span>${esc(x.t.name)}${i===0?'</span>':''}
