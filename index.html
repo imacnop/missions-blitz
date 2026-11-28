@@ -44,6 +44,11 @@ button.small{padding:6px 10px;font-size:13px}
 .msg.ok{color:var(--good)}
 .mission{border-top:1px solid var(--line);padding:12px 0}
 .mission:first-child{border-top:0;padding-top:0}
+.mission.fini{border-left:4px solid var(--good);padding-left:10px;opacity:.75}
+.mission.fini:first-child{padding-top:4px}
+.accomplie{color:var(--good);font-size:11px;font-weight:700;letter-spacing:.04em;margin-left:6px}
+.mbtns{display:flex;gap:6px;flex:0 0 auto}
+button.ok{background:var(--good);color:#fff}
 .mhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .mtitle{font-weight:600}
 .mcond{color:var(--muted);font-size:13px}
@@ -440,21 +445,28 @@ function condText(m){
   return `${t} · ${ty}${m.nation ? ' · ' + NATIONS[m.nation] : ''}${m.mode ? ' · ' + MODES[m.mode] : ''}`;
 }
 
+// Terminée : cochée à la main, ou compteur atteint.
+const isDone = m => !!m.finished || (!KINDS[m.kind].one && (m.done || 0) >= m.target);
+
 function renderMissions(){
   const box = $id('missions');
   if(!missions.length){ box.innerHTML = '<div class="empty">Aucune mission pour l\'instant.</div>'; return; }
   const order = { clan:0, pass:1, jour:2, '':3 };
-  const idx = missions.map((m, i) => i).sort((a, b) => order[catOf(missions[a])] - order[catOf(missions[b])]);
+  const idx = missions.map((m, i) => i).sort((a, b) =>
+    (isDone(missions[a]) - isDone(missions[b])) || (order[catOf(missions[a])] - order[catOf(missions[b])]));
   box.innerHTML = idx.map(i => { const m = missions[i];
     const k = KINDS[m.kind], left = Math.max(0, m.target - (m.done||0));
-    const p = Math.min(1, (m.done||0) / m.target);
-    return `<div class="mission">
+    const p = Math.min(1, (m.done||0) / m.target), fini = isDone(m);
+    return `<div class="mission${fini ? ' fini' : ''}">
       <div class="mhead"><div>
-        <div class="mtitle">${title(m)}${catOf(m) ? ' <span class="chip" style="padding:1px 8px;font-size:11px">' + CATS[catOf(m)] + '</span>' : ''}</div>
+        <div class="mtitle">${title(m)}${catOf(m) ? ' <span class="chip" style="padding:1px 8px;font-size:11px">' + CATS[catOf(m)] + '</span>' : ''}${fini ? '<span class="accomplie">ACCOMPLIE</span>' : ''}</div>
         <div class="mcond">${condText(m)}${k.one ? '' : ` · ${(m.done||0).toLocaleString('fr')} / ${m.target.toLocaleString('fr')} ${k.unit}`}</div>
       </div>
-      <button class="small" data-del="${i}" aria-label="Supprimer">✕</button></div>
-      ${k.one ? '' : `<div class="prog"><div style="width:${p*100}%"></div></div>
+      <div class="mbtns">${fini
+        ? `<button class="small" data-fin="${i}" title="Remettre la mission en cours">↺</button>`
+        : `<button class="small ok" data-fin="${i}" title="Marquer comme terminée">✓ Terminée</button>`}
+      <button class="small" data-del="${i}" aria-label="Supprimer">✕</button></div></div>
+      ${fini ? '' : k.one ? '' : `<div class="prog"><div style="width:${p*100}%"></div></div>
       <div class="row" style="align-items:center"><span class="help" style="flex:0 0 auto">Déjà fait :</span>
         <input type="number" inputmode="numeric" min="0" value="${m.done||0}" data-done="${i}" style="flex:0 1 130px;padding:6px 10px">
         <span class="help" style="flex:1 1 auto">reste ${left.toLocaleString('fr')}</span></div>`}
@@ -466,13 +478,15 @@ function renderAdvice(){
   const box = $id('advice');
   if(!data){ box.innerHTML = '<div class="empty">Charge les stats pour voir les conseils.</div>'; return; }
   if(!missions.length){ box.innerHTML = '<div class="empty">Ajoute une mission.</div>'; return; }
+  const actives = missions.filter(m => !isDone(m));   // les terminées n'ont plus besoin de conseils
+  if(!actives.length){ box.innerHTML = '<div class="empty">Toutes tes missions sont terminées 🎉</div>'; return; }
   let html = `<div class="who">Conseils pour <b>${esc(data.nick)}</b></div>`;
 
   // Meilleur char pour avancer sur plusieurs missions à la fois.
-  if(missions.length > 1){
+  if(actives.length > 1){
     const score = data.tanks.map(t => {
       let s = 0, n = 0;
-      for(const m of missions){ if(!eligible(t, m)) continue; const b = battlesNeeded(t, m); if(isFinite(b) && b > 0){ s += 1/b; n++; } }
+      for(const m of actives){ if(!eligible(t, m)) continue; const b = battlesNeeded(t, m); if(isFinite(b) && b > 0){ s += 1/b; n++; } }
       return { t, s, n };
     }).filter(x => x.n > 1).sort((a, b) => b.s - a.s).slice(0, 5);
     if(score.length){
@@ -484,7 +498,7 @@ function renderAdvice(){
     }
   }
 
-  for(const m of missions){
+  for(const m of actives){
     const k = KINDS[m.kind];
     const list = data.tanks.filter(t => eligible(t, m))
       .map(t => ({ t, b: battlesNeeded(t, m), p: k.one ? chancePerBattle(t, m) : null, r: rate(t, k.stat) * (k.share || 1) }))
@@ -549,9 +563,15 @@ $id('b-add').addEventListener('click', () => {
 });
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-del],[data-hide],[data-unhide]');
+  const t = e.target.closest('[data-del],[data-hide],[data-unhide],[data-fin]');
   if(!t) return;
-  if(t.dataset.del != null){ missions.splice(+t.dataset.del, 1); saveM(); }
+  if(t.dataset.fin != null){
+    const m = missions[+t.dataset.fin];
+    if(isDone(m)){ m.finished = false; if(!KINDS[m.kind].one && (m.done||0) >= m.target) m.done = 0; }
+    else m.finished = true;
+    saveM();
+  }
+  else if(t.dataset.del != null){ missions.splice(+t.dataset.del, 1); saveM(); }
   else if(t.dataset.hide != null){ hidden.add(+t.dataset.hide); saveH(); }
   else { hidden.delete(+t.dataset.unhide); saveH(); }
   render();
