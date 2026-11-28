@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14181f">
+<title>Missions Blitz</title>
+<style>
+:root{
+  --bg:#f3f4f6; --card:#ffffff; --ink:#151a22; --muted:#5d6675; --line:#dde1e7;
+  --accent:#d9822b; --accent-ink:#ffffff; --good:#2f8f4e; --warn:#b7791f; --bad:#c0392b; --chip:#eef0f3;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181f; --card:#1d232c; --ink:#e9edf2; --muted:#9aa4b2; --line:#2c3440;
+    --accent:#f0a04b; --accent-ink:#1a1206; --good:#5cc27f; --warn:#e3b04b; --bad:#ef6b5b; --chip:#262d38;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181f; --card:#1d232c; --ink:#e9edf2; --muted:#9aa4b2; --line:#2c3440;
+  --accent:#f0a04b; --accent-ink:#1a1206; --good:#5cc27f; --warn:#e3b04b; --bad:#ef6b5b; --chip:#262d38;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top) 0 40px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+h1{font-size:22px;margin:18px 0 4px}
+h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+button{font:inherit;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--chip);color:var(--ink)}
+button.main{background:var(--accent);color:var(--accent-ink);font-weight:600}
+button.small{padding:6px 10px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--chip);border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;user-select:none}
+.chip input{width:auto;margin:0}
+.msg{font-size:14px;margin-top:10px;color:var(--muted)}
+.msg.err{color:var(--bad)}
+.msg.ok{color:var(--good)}
+.mission{border-top:1px solid var(--line);padding:12px 0}
+.mission:first-child{border-top:0;padding-top:0}
+.mhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.mtitle{font-weight:600}
+.mcond{color:var(--muted);font-size:13px}
+.prog{height:6px;background:var(--chip);border-radius:3px;margin:8px 0;overflow:hidden}
+.prog>div{height:100%;background:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tier{display:inline-block;min-width:26px;font-size:12px;color:var(--muted)}
+.few{color:var(--warn);font-size:12px}
+.best{color:var(--good);font-weight:600}
+.hide{color:var(--muted);background:none;padding:2px 6px;font-size:16px}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+.help{font-size:13px;color:var(--muted)}
+.help ol{padding-left:18px;margin:6px 0}
+a{color:var(--accent)}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:8px}
+.who{font-size:13px;color:var(--muted);margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Missions Blitz</h1>
+  <p class="sub">Quels chars jouer pour finir tes missions (clan, Pass…) le plus vite possible, d'après tes vraies stats.</p>
+
+  <!-- Compte -->
+  <div class="card">
+    <h2>1. Joueur</h2>
+    <div class="row">
+      <div><label for="nick">Pseudo (serveur EU)</label><input id="nick" autocomplete="off" autocapitalize="off" placeholder="ton pseudo"></div>
+      <div id="clan-box" style="display:none"><label for="clan">… ou un membre du clan</label><select id="clan"></select></div>
+    </div>
+    <div style="margin-top:12px" class="row"><button class="main" id="b-load" style="flex:0 0 auto">Charger les stats</button></div>
+    <div class="msg" id="m-load"></div>
+    <details id="d-key" style="margin-top:10px"><summary>Clé Wargaming</summary>
+      <label for="appid">application_id</label>
+      <input id="appid" autocomplete="off" autocapitalize="off" placeholder="colle la clé ici">
+      <div class="help"><ol>
+        <li>Va sur <a href="https://developers.wargaming.net/applications/" target="_blank" rel="noopener">developers.wargaming.net</a> et connecte-toi avec ton compte Wargaming.</li>
+        <li>« Add application », donne un nom (ex. Missions), type <b>Mobile</b>.</li>
+        <li>Copie l'« ID » et colle-le ci-dessus. Il reste enregistré sur cet appareil.</li>
+      </ol>Si un ami du clan t'a envoyé le lien de la page, la clé est déjà dedans.</div>
+    </details>
+  </div>
+
+  <!-- Missions -->
+  <div class="card">
+    <h2 id="m-title">2. Missions</h2>
+    <div id="missions"></div>
+    <details id="d-add" style="margin-top:8px"><summary>+ Ajouter une mission</summary>
+      <label for="f-type">Objectif</label>
+      <select id="f-type"></select>
+      <div class="row">
+        <div><label for="f-target">Nombre à atteindre</label><input id="f-target" type="number" inputmode="numeric" min="1"></div>
+        <div><label for="f-done">Déjà fait</label><input id="f-done" type="number" inputmode="numeric" min="0" value="0"></div>
+      </div>
+      <div class="row">
+        <div><label for="f-tmin">Tier min</label><select id="f-tmin"></select></div>
+        <div><label for="f-tmax">Tier max</label><select id="f-tmax"></select></div>
+      </div>
+      <label>Types de chars autorisés</label>
+      <div class="chips" id="f-types"></div>
+      <label for="f-nation">Nation</label>
+      <select id="f-nation"></select>
+      <label for="f-name">Nom (facultatif)</label>
+      <input id="f-name" placeholder="ex. Pass, étape 4">
+      <label class="chip" style="margin-top:10px;display:inline-flex"><input type="checkbox" id="f-clan"> Mission de clan (la même pour tout le clan)</label>
+      <div style="margin-top:12px"><button class="main" id="b-add">Ajouter</button></div>
+    </details>
+    <div style="margin-top:12px" class="row">
+      <button id="b-share" style="flex:1 1 auto">Envoyer la page aux amis</button>
+      <button id="b-share-clan" style="flex:1 1 auto">Envoyer les missions de clan</button>
+    </div>
+    <p class="help">Chacun garde ses propres missions et sa progression. « Missions de clan » ajoute seulement celles cochées « de clan » à la liste de l'ami.</p>
+    <div class="msg" id="m-share"></div>
+  </div>
+
+  <!-- Conseils -->
+  <div class="card">
+    <h2>3. Quoi jouer</h2>
+    <div id="advice"><div class="empty">Charge les stats et ajoute une mission.</div></div>
+  </div>
+
+  <div class="card" id="c-hidden" style="display:none">
+    <h2>Chars masqués</h2>
+    <p class="help">Chars que tu n'as plus ou ne veux pas jouer.</p>
+    <div class="chips" id="hidden-list"></div>
+  </div>
+
+  <p class="help" style="text-align:center">Données : API officielle Wargaming (les mêmes que BlitzStars). Les estimations sont des moyennes : la chance compte aussi !</p>
+</div>
+
+<script>
+'use strict';
+/* ---------------- Stockage local (par appareil) ---------------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('bm_'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('bm_'+k, JSON.stringify(v)); }catch(e){} }
+};
+
+/* ---------------- Types de missions ----------------
+   stat : champ des stats Wargaming ; one : condition dans UNE bataille. */
+const KINDS = {
+  damage:   { label:'Infliger des dégâts (au total)',          stat:'damage_dealt', unit:'dégâts' },
+  damage1:  { label:'Infliger X dégâts en une bataille',       stat:'damage_dealt', unit:'dégâts', one:true },
+  wins:     { label:'Gagner des batailles',                     stat:'wins',         unit:'victoires' },
+  battles:  { label:'Jouer des batailles',                      stat:'battles',      unit:'batailles' },
+  frags:    { label:'Détruire des chars (au total)',            stat:'frags',        unit:'chars détruits' },
+  frags1:   { label:'Détruire X chars en une bataille',         stat:'frags',        unit:'chars détruits', one:true },
+  spotted:  { label:'Repérer des chars (au total)',             stat:'spotted',      unit:'chars repérés' },
+  xp:       { label:'Gagner de l\'expérience (au total)',       stat:'xp',           unit:'XP' },
+  survived: { label:'Survivre à des batailles',                 stat:'survived_battles', unit:'survies' },
+  winsurv:  { label:'Gagner en survivant',                      stat:'win_and_survived', unit:'victoires + survie' },
+  hits:     { label:'Toucher des ennemis (nombre de coups)',    stat:'hits',         unit:'coups au but' },
+};
+const PCT_STATS = ['wins','survived_battles','win_and_survived'];
+const TYPES = { lightTank:'Léger', mediumTank:'Moyen', heavyTank:'Lourd', 'AT-SPG':'Chasseur' };
+const NATIONS = { '':'Toutes', ussr:'URSS', germany:'Allemagne', usa:'USA', uk:'Royaume-Uni', france:'France',
+  china:'Chine', japan:'Japon', european:'Europe', other:'Autres' };
+const ROMAN = ['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const API = 'https://api.wotblitz.eu/wotb/';
+
+/* ---------------- État ---------------- */
+let data = null;               // { nick, player:{stats}, tanks:[{id,name,tier,type,nation,s:{stats}}] }
+// Chaque joueur a ses propres missions et chars masqués, rangés sous son pseudo.
+let who = '', missions = [], hidden = new Set();
+const saveM = () => { if(who) store.set('missions_' + who, missions); };
+const saveH = () => { if(who) store.set('hidden_' + who, [...hidden]); };
+const mkey = m => [m.kind, m.target, m.tmin, m.tmax, m.types.join(','), m.nation].join('|');
+function usePlayer(nick){
+  who = nick.trim().toLowerCase();
+  missions = store.get('missions_' + who, []);
+  hidden = new Set(store.get('hidden_' + who, []));
+  // Missions de clan reçues par un lien : ajoutées à la liste de ce joueur (sans doublon).
+  const pend = store.get('pending', null);
+  let added = 0;
+  if(pend && who){
+    const have = new Set(missions.map(mkey));
+    for(const m of pend) if(KINDS[m.kind] && !have.has(mkey(m))){ missions.push({ ...m, done:0 }); added++; }
+    store.set('pending', null); saveM();
+  }
+  $id('m-title').textContent = who ? '2. Missions de ' + nick.trim() : '2. Missions';
+  return added;
+}
+
+/* ---------------- Lien « Partager au clan » ----------------
+   #k=<clé>[&m=<missions de clan en base64>] : la partie après # n'est jamais envoyée à un serveur. */
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+function readShareLink(){
+  if(!location.hash) return '';
+  const h = new URLSearchParams(location.hash.slice(1));
+  let note = '';
+  if(h.get('k')){ store.set('appid', h.get('k')); note = 'Clé enregistrée. '; }
+  if(h.get('m')){
+    try{
+      const shared = JSON.parse(b64d(h.get('m')));
+      if(Array.isArray(shared)){
+        store.set('pending', shared.filter(m => KINDS[m.kind]));   // ajoutées au prochain joueur chargé
+        note += shared.length + ' mission(s) de clan reçue(s) : elles s\'ajouteront à TES missions. ';
+      }
+    }catch(e){ note += 'Lien de missions abîmé. '; }
+  }
+  history.replaceState(null, '', location.pathname + location.search);  // retire la clé de la barre d'adresse
+  return note;
+}
+
+async function share(withMissions){
+  const key = $id('appid').value.trim();
+  const msg = $id('m-share');
+  let hash = key ? 'k=' + encodeURIComponent(key) : '';
+  let text = 'Trouve tes meilleurs chars pour tes missions Blitz :';
+  if(withMissions){
+    const sel = missions.filter(m => m.clan);
+    if(!sel.length){ msg.className='msg err'; msg.textContent = 'Coche d\'abord « mission de clan » sur les missions à partager.'; return; }
+    hash += (hash ? '&' : '') + 'm=' + b64e(JSON.stringify(sel.map(({done, ...rest}) => rest)));   // sans ta progression
+    text = 'Missions de clan à ajouter à ta liste :';
+  }
+  const url = location.origin + location.pathname + (hash ? '#' + hash : '');
+  try{
+    if(navigator.share){ await navigator.share({ title:'Missions Blitz', text, url }); msg.textContent=''; return; }
+  }catch(e){ if(e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); msg.className='msg ok'; msg.textContent = 'Lien copié : colle-le sur Discord ou WhatsApp.'; }
+  catch(e){ msg.className='msg'; msg.innerHTML = 'Copie ce lien : <input readonly value="' + esc(url) + '">'; }
+}
+$id('b-share').addEventListener('click', () => share(false));
+$id('b-share-clan').addEventListener('click', () => share(true));
+
+/* ---------------- Appels API ---------------- */
+async function api(path, params){
+  const q = new URLSearchParams(params);
+  const r = await fetch(API + path + '?' + q);
+  const j = await r.json();
+  if(j.status !== 'ok'){
+    const m = j.error && j.error.message || 'erreur';
+    if(/INVALID_APPLICATION_ID|APPLICATION_IS_BLOCKED/.test(m)) throw new Error('Clé Wargaming refusée : vérifie-la (menu « Clé Wargaming »).');
+    if(/INVALID_IP_ADDRESS/.test(m)) throw new Error('Clé de type « Serveur » : crée une clé de type « Mobile ».');
+    if(/REQUEST_LIMIT_EXCEEDED/.test(m)) throw new Error('Trop de requêtes, réessaie dans quelques secondes.');
+    throw new Error('Wargaming : ' + m);
+  }
+  return j.data;
+}
+
+async function vehicles(appid){
+  const c = store.get('veh', null);
+  if(c && Date.now() - c.t < 7*864e5) return c.v;
+  const d = await api('encyclopedia/vehicles/', { application_id:appid, fields:'name,tier,type,nation', language:'fr' });
+  store.set('veh', { t:Date.now(), v:d });
+  return d;
+}
+
+// Liste des membres du clan du joueur (pour choisir un ami).
+async function loadClan(appid, id){
+  try{
+    const ai = await api('clans/accountinfo/', { application_id:appid, account_id:id, fields:'clan_id' });
+    const cid = ai[id] && ai[id].clan_id;
+    if(!cid) return;
+    const ci = await api('clans/info/', { application_id:appid, clan_id:cid, extra:'members', fields:'tag,members.account_name' });
+    const c = ci[cid]; if(!c || !c.members) return;
+    const names = Object.values(c.members).map(m => m.account_name).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity:'base' }));
+    store.set('clan', { tag:c.tag, names });
+    showClan();
+  }catch(e){ /* le clan est un bonus : on ignore les erreurs */ }
+}
+function showClan(){
+  const c = store.get('clan', null);
+  if(!c || !c.names.length) return;
+  $id('clan-box').style.display = '';
+  $id('clan').innerHTML = `<option value="">[${esc(c.tag)}] choisir…</option>` + c.names.map(n => `<option>${esc(n)}</option>`).join('');
+}
+$id('clan').addEventListener('change', () => { if($id('clan').value){ $id('nick').value = $id('clan').value; load(); } });
+
+async function load(){
+  const nick = $id('nick').value.trim(), appid = $id('appid').value.trim();
+  const msg = $id('m-load');
+  if(!appid){ msg.className='msg err'; msg.textContent='Il manque la clé Wargaming.'; $id('d-key').open = true; return; }
+  if(!nick){ msg.className='msg err'; msg.textContent='Écris un pseudo.'; return; }
+  store.set('appid', appid);
+  msg.className='msg'; msg.textContent='Chargement…';
+  let note2 = '';
+  try{
+    const found = await api('account/list/', { application_id:appid, search:nick, type:'exact' });
+    if(!found.length) throw new Error('Joueur « '+nick+' » introuvable sur le serveur EU.');
+    const id = found[0].account_id;
+    const [info, stats, veh] = await Promise.all([
+      api('account/info/', { application_id:appid, account_id:id, fields:'nickname,statistics.all' }),
+      api('tanks/stats/',  { application_id:appid, account_id:id, fields:'tank_id,all' }),
+      vehicles(appid)
+    ]);
+    const tanks = (stats[id] || []).filter(t => veh[t.tank_id] && t.all.battles > 0).map(t => ({
+      id:t.tank_id, ...veh[t.tank_id], s:t.all }));
+    data = { nick: info[id].nickname, player: info[id].statistics.all, tanks };
+    store.set('nick', data.nick);                       // dernier joueur affiché sur cet appareil
+    store.set('cache_' + data.nick.toLowerCase(), { t:Date.now(), data });
+    const added = usePlayer(data.nick);
+    if(added) note2 = added + ' mission(s) de clan ajoutée(s). ';
+    const p = data.player;
+    msg.className='msg';
+    msg.textContent = note2 + `${data.nick} : ${p.battles} batailles, ${pct(p.wins/p.battles)} de victoires, ${Math.round(p.damage_dealt/p.battles)} dégâts moyens, ${tanks.length} chars joués.`;
+    if(!store.get('clan', null)) loadClan(appid, id);
+    render();
+  }catch(e){ msg.className='msg err'; msg.textContent = e.message || String(e); }
+}
+
+/* ---------------- Calculs ----------------
+   Moyenne par bataille d'un char, « tirée » vers la moyenne générale du joueur quand
+   le char a peu de batailles (sinon 3 batailles chanceuses passeraient pour un super char). */
+const K = 15;
+function rate(t, stat){
+  if(stat === 'battles') return 1;
+  const p = data.player;
+  const pr = (p[stat] || 0) / Math.max(1, p.battles);
+  const k = PCT_STATS.includes(stat) ? 40 : K;   // les % de victoire dépendent beaucoup de la chance
+  return ((t.s[stat] || 0) + k * pr) / (t.s.battles + k);
+}
+// Dégâts dans une bataille ≈ loi Gamma (forme 2,5) ; kills ≈ loi de Poisson.
+function gammaQ(k, x){           // P(X ≥ x) pour une Gamma(k, 1)
+  if(x <= 0) return 1;
+  if(x < k + 1){ let s = 1/k, t = s; for(let n=1;n<300;n++){ t *= x/(k+n); s += t; if(t < s*1e-12) break; }
+    return Math.max(0, 1 - Math.exp(-x + k*Math.log(x) - lgamma(k)) * s); }
+  let b = x + 1 - k, c = 1e300, d = 1/b, h = d;
+  for(let i=1;i<300;i++){ const an = -i*(i-k); b += 2; d = an*d + b; if(Math.abs(d)<1e-300) d=1e-300; c = b + an/c; if(Math.abs(c)<1e-300) c=1e-300; d = 1/d; const del = d*c; h *= del; if(Math.abs(del-1) < 1e-12) break; }
+  return Math.exp(-x + k*Math.log(x) - lgamma(k)) * h;
+}
+function lgamma(z){ const g=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  let y=z, t=z+5.5; t -= (z+0.5)*Math.log(t); let s=1.000000000190015; for(const c of g) s += c/++y; return -t + Math.log(2.5066282746310005*s/z); }
+function poissonAtLeast(l, n){ let p = 0, t = Math.exp(-l); for(let i=0;i<n;i++){ p += t; t *= l/(i+1); } return Math.max(0, 1 - p); }
+
+function chancePerBattle(t, m){
+  const kind = KINDS[m.kind], mean = rate(t, kind.stat);
+  if(kind.stat === 'damage_dealt') return gammaQ(2.5, m.target * 2.5 / Math.max(mean, 1));
+  return poissonAtLeast(mean, m.target);
+}
+// Nombre de batailles estimé pour finir la mission avec ce char.
+function battlesNeeded(t, m){
+  const kind = KINDS[m.kind];
+  if(kind.one){ const p = chancePerBattle(t, m); return p > 1e-6 ? 1/p : Infinity; }
+  const left = Math.max(0, m.target - (m.done || 0));
+  return left / Math.max(rate(t, kind.stat), 1e-9);
+}
+function eligible(t, m){
+  return !hidden.has(t.id) && t.tier >= m.tmin && t.tier <= m.tmax
+      && (!m.types.length || m.types.includes(t.type)) && (!m.nation || t.nation === m.nation);
+}
+
+/* ---------------- Affichage ---------------- */
+function $id(id){ return document.getElementById(id); }
+const pct = x => Math.round(x*100) + ' %';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtB = n => !isFinite(n) ? '—' : n < 1.5 ? '≈ 1' : '≈ ' + Math.ceil(n);
+const title = m => { const k = KINDS[m.kind]; return (m.name ? esc(m.name) + ' — ' : '') + esc(k.one ? k.label.replace('X', m.target.toLocaleString('fr')) : k.label); };
+
+function condText(m){
+  const t = m.tmin === m.tmax ? 'tier ' + ROMAN[m.tmin] : `tiers ${ROMAN[m.tmin]}–${ROMAN[m.tmax]}`;
+  const ty = m.types.length ? m.types.map(x => TYPES[x]).join(', ') : 'tous types';
+  return `${t} · ${ty}${m.nation ? ' · ' + NATIONS[m.nation] : ''}`;
+}
+
+function renderMissions(){
+  const box = $id('missions');
+  if(!missions.length){ box.innerHTML = '<div class="empty">Aucune mission pour l\'instant.</div>'; return; }
+  box.innerHTML = missions.map((m, i) => {
+    const k = KINDS[m.kind], left = Math.max(0, m.target - (m.done||0));
+    const p = Math.min(1, (m.done||0) / m.target);
+    return `<div class="mission">
+      <div class="mhead"><div>
+        <div class="mtitle">${title(m)}${m.clan ? ' <span class="chip" style="padding:1px 8px;font-size:11px">clan</span>' : ''}</div>
+        <div class="mcond">${condText(m)}${k.one ? '' : ` · ${(m.done||0).toLocaleString('fr')} / ${m.target.toLocaleString('fr')} ${k.unit}`}</div>
+      </div>
+      <button class="small" data-del="${i}" aria-label="Supprimer">✕</button></div>
+      ${k.one ? '' : `<div class="prog"><div style="width:${p*100}%"></div></div>
+      <div class="row" style="align-items:center"><span class="help" style="flex:0 0 auto">Déjà fait :</span>
+        <input type="number" inputmode="numeric" min="0" value="${m.done||0}" data-done="${i}" style="flex:0 1 130px;padding:6px 10px">
+        <span class="help" style="flex:1 1 auto">reste ${left.toLocaleString('fr')}</span></div>`}
+    </div>`;
+  }).join('');
+}
+
+function renderAdvice(){
+  const box = $id('advice');
+  if(!data){ box.innerHTML = '<div class="empty">Charge les stats pour voir les conseils.</div>'; return; }
+  if(!missions.length){ box.innerHTML = '<div class="empty">Ajoute une mission.</div>'; return; }
+  let html = `<div class="who">Conseils pour <b>${esc(data.nick)}</b></div>`;
+
+  // Meilleur char pour avancer sur plusieurs missions à la fois.
+  if(missions.length > 1){
+    const score = data.tanks.map(t => {
+      let s = 0, n = 0;
+      for(const m of missions){ if(!eligible(t, m)) continue; const b = battlesNeeded(t, m); if(isFinite(b) && b > 0){ s += 1/b; n++; } }
+      return { t, s, n };
+    }).filter(x => x.n > 1).sort((a, b) => b.s - a.s).slice(0, 5);
+    if(score.length){
+      html += `<div class="mission"><div class="mtitle">⭐ Pour avancer sur plusieurs missions en même temps</div>
+        <table><tr><th>Char</th><th class="num">Missions</th><th class="num">Tes batailles</th></tr>
+        ${score.map((x, i) => `<tr><td>${i===0?'<span class="best">':''}<span class="tier">${ROMAN[x.t.tier]}</span>${esc(x.t.name)}${i===0?'</span>':''}</td>
+          <td class="num">${x.n}</td><td class="num">${x.t.s.battles}</td></tr>`).join('')}
+        </table></div>`;
+    }
+  }
+
+  for(const m of missions){
+    const k = KINDS[m.kind];
+    const list = data.tanks.filter(t => eligible(t, m))
+      .map(t => ({ t, b: battlesNeeded(t, m), p: k.one ? chancePerBattle(t, m) : null, r: rate(t, k.stat) }))
+      .sort((a, b) => a.b - b.b).slice(0, 6);
+    html += `<div class="mission"><div class="mtitle">${title(m)}</div><div class="mcond">${condText(m)}</div>`;
+    if(!list.length){ html += '<div class="empty">Aucun char joué ne remplit ces conditions.</div></div>'; continue; }
+    html += `<table><tr><th>Char</th><th class="num">${k.one ? 'Chance / bataille' : 'Moy. / bataille'}</th><th class="num">Batailles estimées</th><th></th></tr>
+      ${list.map((x, i) => `<tr>
+        <td>${i===0?'<span class="best">':''}<span class="tier">${ROMAN[x.t.tier]}</span>${esc(x.t.name)}${i===0?'</span>':''}
+          ${x.t.s.battles < 30 ? `<div class="few">seulement ${x.t.s.battles} batailles</div>` : ''}</td>
+        <td class="num">${k.one ? pct(x.p) : PCT_STATS.includes(k.stat) ? pct(x.r) : (x.r >= 100 ? Math.round(x.r) : Math.round(x.r * 10) / 10).toLocaleString('fr')}</td>
+        <td class="num">${fmtB(x.b)}</td>
+        <td class="num"><button class="hide" data-hide="${x.t.id}" title="Je n'ai plus ce char">✕</button></td></tr>`).join('')}
+      </table></div>`;
+  }
+  box.innerHTML = html;
+}
+
+function renderHidden(){
+  const c = $id('c-hidden');
+  if(!hidden.size || !data){ c.style.display='none'; return; }
+  c.style.display='';
+  const byId = Object.fromEntries(data.tanks.map(t => [t.id, t]));
+  $id('hidden-list').innerHTML = [...hidden].map(id => `<span class="chip" data-unhide="${id}">${esc(byId[id] ? byId[id].name : id)} ↺</span>`).join('');
+}
+
+function render(){ renderMissions(); renderAdvice(); renderHidden(); }
+
+/* ---------------- Formulaire ---------------- */
+function initForm(){
+  $id('f-type').innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+  const tiers = ROMAN.slice(1).map((r, i) => `<option value="${i+1}">${r}</option>`).join('');
+  $id('f-tmin').innerHTML = tiers; $id('f-tmax').innerHTML = tiers;
+  $id('f-tmin').value = 1; $id('f-tmax').value = 10;
+  $id('f-types').innerHTML = Object.entries(TYPES).map(([k, v]) => `<label class="chip"><input type="checkbox" value="${k}"> ${v}</label>`).join('');
+  $id('f-nation').innerHTML = Object.entries(NATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $id('f-type').addEventListener('change', () => { $id('f-done').disabled = !!KINDS[$id('f-type').value].one; });
+}
+
+$id('b-add').addEventListener('click', () => {
+  if(!who){
+    if(!$id('nick').value.trim()){ $id('nick').focus(); return; }
+    usePlayer($id('nick').value);
+  }
+  const target = parseInt($id('f-target').value, 10);
+  if(!(target > 0)){ $id('f-target').focus(); return; }
+  let tmin = +$id('f-tmin').value, tmax = +$id('f-tmax').value;
+  if(tmin > tmax) [tmin, tmax] = [tmax, tmin];
+  const kind = $id('f-type').value;
+  missions.push({ kind, target, done: KINDS[kind].one ? 0 : (parseInt($id('f-done').value, 10) || 0), tmin, tmax,
+    types: [...document.querySelectorAll('#f-types input:checked')].map(x => x.value),
+    nation: $id('f-nation').value, name: $id('f-name').value.trim(), clan: $id('f-clan').checked });
+  saveM();
+  $id('f-clan').checked = false;
+  $id('f-target').value = ''; $id('f-done').value = 0; $id('f-name').value = '';
+  document.querySelectorAll('#f-types input').forEach(x => x.checked = false);
+  $id('d-add').open = false;
+  render();
+});
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-del],[data-hide],[data-unhide]');
+  if(!t) return;
+  if(t.dataset.del != null){ missions.splice(+t.dataset.del, 1); saveM(); }
+  else if(t.dataset.hide != null){ hidden.add(+t.dataset.hide); saveH(); }
+  else { hidden.delete(+t.dataset.unhide); saveH(); }
+  render();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.dataset.done != null){ missions[+t.dataset.done].done = Math.max(0, parseInt(t.value, 10) || 0); saveM(); render(); }
+});
+$id('b-load').addEventListener('click', load);
+$id('nick').addEventListener('keydown', e => { if(e.key === 'Enter') load(); });
+
+/* ---------------- Démarrage ---------------- */
+initForm();
+const note = readShareLink();
+$id('nick').value = store.get('nick', '');
+$id('appid').value = store.get('appid', '');
+showClan();
+if(store.get('nick', '')) usePlayer(store.get('nick', ''));
+const cache = who ? store.get('cache_' + who, null) : null;
+if(cache && cache.data){
+  data = cache.data;
+  const age = Math.round((Date.now() - cache.t) / 36e5);
+  $id('m-load').textContent = `${data.nick} : stats enregistrées il y a ${age < 1 ? 'moins d\'une heure' : age + ' h'}. Appuie sur « Charger » pour les mettre à jour.`;
+}
+if(note){ $id('m-load').className = 'msg ok'; $id('m-load').textContent = note + (store.get('nick','') ? '' : 'Écris ton pseudo puis « Charger les stats ».'); }
+render();
+</script>
+</body>
+</html>
