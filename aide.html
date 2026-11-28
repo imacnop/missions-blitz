@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Missions Blitz – Aide</title>
+<style>
+:root{
+  --bg:#f3f4f6; --card:#ffffff; --ink:#151a22; --muted:#5d6675; --line:#dde1e7;
+  --accent:#d9822b; --good:#2f8f4e; --warn:#b7791f; --chip:#eef0f3;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181f; --card:#1d232c; --ink:#e9edf2; --muted:#9aa4b2; --line:#2c3440;
+    --accent:#f0a04b; --good:#5cc27f; --warn:#e3b04b; --chip:#262d38;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181f; --card:#1d232c; --ink:#e9edf2; --muted:#9aa4b2; --line:#2c3440;
+  --accent:#f0a04b; --good:#5cc27f; --warn:#e3b04b; --chip:#262d38;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top) 0 40px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+h1{font-size:22px;margin:18px 0 4px}
+h2{font-size:17px;margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+a{color:var(--accent)}
+ol,ul{padding-left:20px;margin:6px 0}
+li{margin:3px 0}
+.b{display:inline-block;background:var(--chip);border-radius:8px;padding:0 7px;font-size:14px}
+.ok{color:var(--good);font-weight:700;font-size:12px;letter-spacing:.04em}
+.note{border-left:3px solid var(--warn);padding:4px 10px;margin:10px 0;color:var(--muted);font-size:14px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500}
+nav a{display:inline-block;margin:0 10px 6px 0;font-size:14px}
+.back{display:inline-block;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="./">← Retour à Missions Blitz</a>
+  <h1>Mode d'emploi</h1>
+  <p class="sub">Missions Blitz te dit quels chars jouer pour finir tes missions de clan, du Pass et du jour le plus vite possible, d'après tes vraies stats Wargaming.</p>
+
+  <nav>
+    <a href="#debut">Démarrer</a><a href="#garage">Garage</a><a href="#ajout">Ajouter</a><a href="#types">Types</a>
+    <a href="#suivi">Suivi</a><a href="#conseils">Conseils</a><a href="#amis">Amis</a><a href="#iphone">iPhone</a><a href="#limites">Limites</a>
+  </nav>
+
+  <div class="card" id="debut">
+    <h2>1. Démarrer</h2>
+    <ol>
+      <li>Ouvre <a href="./">imacnop.github.io/missions-blitz</a> (iPhone ou PC).</li>
+      <li>La première fois, il faut la <b>clé Wargaming</b>. Si un ami t'a envoyé le lien avec <span class="b">Envoyer la page aux amis</span>, elle est déjà dedans. Sinon, ouvre <span class="b">Clé Wargaming</span> et suis les 3 étapes (type d'application : <b>Mobile</b>).</li>
+      <li>Tape ton <b>pseudo</b> (serveur EU) puis <span class="b">Charger les stats</span>.</li>
+    </ol>
+    <p>La page se souvient de ton pseudo, de la clé et de tes missions sur cet appareil.</p>
+  </div>
+
+  <div class="card" id="garage">
+    <h2>2. Ne garder que les chars de ton garage</h2>
+    <p>Sans connexion, Wargaming donne aussi les stats des chars que tu as vendus. Deux solutions :</p>
+    <h3>Connexion Wargaming (la plus précise)</h3>
+    <ol>
+      <li>Appuie sur <span class="b">Connexion Wargaming</span>.</li>
+      <li>Connecte-toi sur le <b>vrai site Wargaming</b> (e-mail + mot de passe du compte de jeu) et accepte.</li>
+      <li>Tu reviens sur la page : « Connecté … jusqu'au … » et « X chars joués, dont Y dans le garage ».</li>
+    </ol>
+    <p>Ton mot de passe n'est jamais vu par la page. La connexion dure environ 2 semaines, ensuite <span class="b">Se reconnecter</span>.</p>
+    <div class="note">Si ton compte a été créé sur iPhone (Apple / Game Center), il faut d'abord lui ajouter un mot de passe sur le site Wargaming.</div>
+    <h3>Sans connexion</h3>
+    <p>Dans <span class="b">Chars joués depuis</span>, choisis 6 mois, 1 an ou 2 ans pour écarter les vieux chars.</p>
+  </div>
+
+  <div class="card" id="ajout">
+    <h2>3. Ajouter une mission</h2>
+    <p>Le jeu ne permet pas de lire tes missions : on les recopie. Ouvre <span class="b">+ Ajouter une mission</span> :</p>
+    <ol>
+      <li><b>Objectif</b> : le type de mission (voir le tableau plus bas).</li>
+      <li><b>Nombre à atteindre</b> : le chiffre de la mission. Pour une mission du Pass à étapes (ex. 2 / 5 / <b>11</b>), mets la <b>dernière étape</b>.</li>
+      <li><b>Déjà fait</b> : ta progression actuelle (ex. 9 pour « 9 / 14 »).</li>
+      <li><b>Tier min / max</b>, <b>Types de chars</b>, <b>Nation</b> : seulement si la mission l'impose (ex. « ROYAUME-UNI » + « CHAR LÉGER »). Sans case cochée, tous les types sont acceptés.</li>
+      <li><b>Mode de jeu</b> : si la mission dit Suprématie, Impromptue, Batailles cotées ou en peloton.</li>
+      <li><b>Catégorie</b> : Clan, Pass ou Mission du jour, puis <span class="b">Ajouter</span>.</li>
+    </ol>
+    <div class="note">Les missions « ACCOMPLIE » dans le jeu n'ont pas besoin d'être ajoutées.</div>
+  </div>
+
+  <div class="card" id="types">
+    <h2>4. Quel type choisir ?</h2>
+    <div class="tw"><table>
+      <tr><th>Texte dans le jeu</th><th>Objectif à choisir</th></tr>
+      <tr><td>Infliger X PS de dégâts</td><td>Infliger des dégâts (au total)</td></tr>
+      <tr><td>Infliger X dégâts en une bataille</td><td>Infliger X dégâts en une bataille</td></tr>
+      <tr><td>Recevoir X d'EXP (hors multiplicateurs)</td><td>Recevoir de l'EXP… (au total)</td></tr>
+      <tr><td>Recevoir X d'EXP en une bataille</td><td>Recevoir X d'EXP en une bataille</td></tr>
+      <tr><td>Faire partie des 3 / 2 meilleurs joueurs… en dégâts</td><td>Être dans les 3 / 2 meilleurs de ton équipe</td></tr>
+      <tr><td>Remporter X batailles</td><td>Remporter des batailles</td></tr>
+      <tr><td>Remporter X batailles consécutives</td><td>Remporter X batailles consécutives</td></tr>
+      <tr><td>Disputer X batailles</td><td>Disputer des batailles</td></tr>
+      <tr><td>… avec ton camarade de clan en peloton</td><td>les 3 types « … en peloton » (victoires, chars détruits, dégâts)</td></tr>
+      <tr><td>Détruire X char(s) ennemi(s)</td><td>Détruire des chars (au total)</td></tr>
+      <tr><td>Détruire X chasseurs / légers / moyens / lourds</td><td>Détruire des chasseurs de chars, des chars légers…</td></tr>
+      <tr><td>Insignes de maîtrise Classe III / Classe II ou mieux</td><td>Gagner des insignes de maîtrise (Classe III / II)</td></tr>
+      <tr><td>Repérer, survivre, gagner en survivant, toucher</td><td>le type du même nom</td></tr>
+    </table></div>
+    <p>Une mission introuvable dans la liste ? Envoie une capture pour qu'on l'ajoute.</p>
+  </div>
+
+  <div class="card" id="suivi">
+    <h2>5. Suivre ses missions</h2>
+    <ul>
+      <li>Change <b>Déjà fait</b> sous une mission pour mettre à jour la barre de progression.</li>
+      <li><span class="b">✓ Terminée</span> : la mission passe en vert avec <span class="ok">ACCOMPLIE</span>, descend en bas et ne reçoit plus de conseils. Elle se termine aussi seule quand « Déjà fait » atteint l'objectif.</li>
+      <li><span class="b">↺</span> remet une mission terminée en cours (quand elle revient).</li>
+      <li><span class="b">✕</span> supprime la mission.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="conseils">
+    <h2>6. Lire « Quoi jouer »</h2>
+    <ul>
+      <li>Pour chaque mission, les 6 meilleurs chars ; le <b style="color:var(--good)">premier en vert</b> est le plus rapide.</li>
+      <li><b>Moy. / bataille</b> ou <b>Chance / bataille</b> : ce que tu fais en moyenne avec ce char.</li>
+      <li><b>Batailles estimées</b> : combien de batailles il faut encore, en moyenne. « — » = presque impossible avec ce char.</li>
+      <li><b>⭐ Pour avancer sur plusieurs missions en même temps</b> : les chars qui font progresser plusieurs missions à la fois. C'est souvent le meilleur choix.</li>
+      <li>« seulement N batailles » en orange : peu de parties sur ce char, l'estimation est moins sûre.</li>
+      <li>Le <b>✕</b> au bout d'une ligne masque un char (vendu, ou que tu ne veux pas jouer). Il réapparaît depuis « Chars masqués » en bas.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="amis">
+    <h2>7. Avec les amis du clan</h2>
+    <ul>
+      <li><span class="b">Envoyer la page aux amis</span> partage la page avec la clé : ils n'ont rien à créer.</li>
+      <li>Chaque joueur a <b>ses propres missions</b> (même celles de clan sont différentes) : chacun les entre sur son téléphone, sous son pseudo.</li>
+      <li>Le menu « … ou un membre du clan » permet de regarder les stats d'un ami.</li>
+      <li>Pour ne voir que son garage, chaque ami fait <span class="b">Connexion Wargaming</span> sur son appareil.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="iphone">
+    <h2>8. Sur iPhone</h2>
+    <ul>
+      <li>Dans Safari : bouton Partager → <b>Sur l'écran d'accueil</b> pour avoir une icône comme une appli.</li>
+      <li>L'icône de l'écran d'accueil a <b>sa propre mémoire</b>, séparée de Safari : utilise toujours le même des deux, sinon tes missions semblent disparaître.</li>
+      <li>Les missions sont gardées sur l'appareil : celles du PC ne sont pas sur l'iPhone.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="limites">
+    <h2>9. Bon à savoir</h2>
+    <ul>
+      <li>Ce sont des <b>estimations</b> d'après tes moyennes : la chance compte aussi.</li>
+      <li>Wargaming mélange tous les modes de jeu dans les stats : pour Suprématie ou Impromptue, le classement des chars reste bon, les chiffres sont approximatifs.</li>
+      <li>Le type de char que tu détruis n'est pas connu : pour « Détruire des chasseurs… », on estime d'après la part habituelle de ce type en face.</li>
+      <li>Certaines missions ne peuvent pas être calculées (ex. « Détruire les chenilles de 6 chars ») : Wargaming ne donne pas ce chiffre.</li>
+      <li>La page n'utilise que les données publiques de Wargaming : elle ne touche jamais au jeu, aucun risque pour ton compte.</li>
+    </ul>
+  </div>
+
+  <a class="back" href="./">← Retour à Missions Blitz</a>
+</div>
+</body>
+</html>
