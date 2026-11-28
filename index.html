@@ -160,6 +160,7 @@ const KINDS = {
   frags:    { label:'Détruire des chars (au total)',            stat:'frags',        unit:'chars détruits' },
   frags1:   { label:'Détruire X chars en une bataille',         stat:'frags',        unit:'chars détruits', one:true },
   mastery:  { label:'Gagner des insignes de maîtrise (Classe III ou mieux)', stat:'mastery', unit:'insignes' },
+  mastery2: { label:'Gagner des insignes de maîtrise (Classe II ou mieux)',  stat:'mastery2', unit:'insignes' },
   spotted:  { label:'Repérer des chars (au total)',             stat:'spotted',      unit:'chars repérés' },
   survived: { label:'Survivre à des batailles',                 stat:'survived_battles', unit:'survies' },
   winsurv:  { label:'Gagner en survivant',                      stat:'win_and_survived', unit:'victoires + survie' },
@@ -168,7 +169,7 @@ const KINDS = {
 const CATS = { clan:'Clan', pass:'Pass', jour:'Jour' };
 const catOf = m => m.cat != null ? m.cat : (m.clan ? 'clan' : '');
 const MODES = { '':'', supremacy:'Suprématie', impromptu:'Impromptue', ranked:'Batailles cotées', platoon:'En peloton' };
-const PCT_STATS = ['wins','survived_battles','win_and_survived','top3','top2','mastery'];
+const PCT_STATS = ['wins','survived_battles','win_and_survived','top3','top2','mastery','mastery2'];
 // Dégâts moyens d'un joueur moyen par tier (ordre de grandeur), pour estimer « meilleurs de l'équipe ».
 const REF_DMG = [0,150,250,350,480,650,850,1050,1350,1650,2000];
 const TYPES = { lightTank:'Léger', mediumTank:'Moyen', heavyTank:'Lourd', 'AT-SPG':'Chasseur' };
@@ -300,12 +301,14 @@ async function load(){
         fields:'tank_id,achievements' }).catch(() => ({}))
     ]);
     // Insignes de maîtrise Classe III ou mieux, par char.
-    const mast = {};
+    const mast = {}, mast2 = {};   // Classe III ou mieux / Classe II ou mieux
     for(const a of (ach[id] || [])){ const x = a.achievements || {};
-      mast[a.tank_id] = (x.markOfMastery||0) + (x.markOfMasteryI||0) + (x.markOfMasteryII||0) + (x.markOfMasteryIII||0); }
+      mast2[a.tank_id] = (x.markOfMastery||0) + (x.markOfMasteryI||0) + (x.markOfMasteryII||0);
+      mast[a.tank_id] = mast2[a.tank_id] + (x.markOfMasteryIII||0); }
     const tanks = (stats[id] || []).filter(t => veh[t.tank_id] && t.all.battles > 0).map(t => ({
-      id:t.tank_id, ...veh[t.tank_id], s:{ ...t.all, mastery: mast[t.tank_id] || 0 } }));
-    const player = { ...info[id].statistics.all, mastery: Object.values(mast).reduce((a, b) => a + b, 0) };
+      id:t.tank_id, ...veh[t.tank_id], s:{ ...t.all, mastery: mast[t.tank_id] || 0, mastery2: mast2[t.tank_id] || 0 } }));
+    const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+    const player = { ...info[id].statistics.all, mastery: sum(mast), mastery2: sum(mast2) };
     data = { nick: info[id].nickname, player, tanks };
     store.set('nick', data.nick);                       // dernier joueur affiché sur cet appareil
     store.set('cache_' + data.nick.toLowerCase(), { t:Date.now(), data });
