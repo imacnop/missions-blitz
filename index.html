@@ -79,6 +79,16 @@ a{color:var(--accent)}
     </div>
     <div style="margin-top:12px" class="row"><button class="main" id="b-load" style="flex:0 0 auto">Charger les stats</button></div>
     <div class="msg" id="m-load"></div>
+    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+      <div class="row" style="align-items:center">
+        <button id="b-login" style="flex:0 0 auto">Connexion Wargaming</button>
+        <span class="help" id="m-login" style="flex:1 1 180px">Pour ne garder que les chars de ton garage (ceux vendus disparaissent).</span>
+      </div>
+      <label for="f-recent">Sans connexion : chars joués depuis</label>
+      <select id="f-recent">
+        <option value="0">toujours</option><option value="183">6 mois</option><option value="365">1 an</option><option value="730">2 ans</option>
+      </select>
+    </div>
     <details id="d-key" style="margin-top:10px"><summary>Clé Wargaming</summary>
       <label for="appid">application_id</label>
       <input id="appid" autocomplete="off" autocapitalize="off" placeholder="colle la clé ici">
@@ -303,9 +313,17 @@ async function load(){
     const found = await api('account/list/', { application_id:appid, search:nick, type:'exact' });
     if(!found.length) throw new Error('Joueur « '+nick+' » introuvable sur le serveur EU.');
     const id = found[0].account_id;
+    // Connecté avec Wargaming ? On peut alors savoir quels chars sont encore au garage.
+    const tok = token(nick);
+    const getStats = t => api('tanks/stats/', { application_id:appid, account_id:id,
+      fields:'tank_id,all,last_battle_time' + (t ? ',in_garage' : ''), ...(t ? { access_token:t } : {}) });
+    const statsP = getStats(tok).catch(e => {
+      if(tok && /ACCESS_TOKEN/.test(e.message)){ store.set('tok_' + nick.toLowerCase(), null); return getStats(null); }
+      throw e;
+    });
     const [info, stats, veh, ach] = await Promise.all([
       api('account/info/', { application_id:appid, account_id:id, fields:'nickname,statistics.all' }),
-      api('tanks/stats/',  { application_id:appid, account_id:id, fields:'tank_id,all' }),
+      statsP,
       vehicles(appid),
       api('tanks/achievements/', { application_id:appid, account_id:id,
         fields:'tank_id,achievements' }).catch(() => ({}))
@@ -316,17 +334,21 @@ async function load(){
       mast2[a.tank_id] = (x.markOfMastery||0) + (x.markOfMasteryI||0) + (x.markOfMasteryII||0);
       mast[a.tank_id] = mast2[a.tank_id] + (x.markOfMasteryIII||0); }
     const tanks = (stats[id] || []).filter(t => veh[t.tank_id] && t.all.battles > 0).map(t => ({
-      id:t.tank_id, ...veh[t.tank_id], s:{ ...t.all, mastery: mast[t.tank_id] || 0, mastery2: mast2[t.tank_id] || 0 } }));
+      id:t.tank_id, ...veh[t.tank_id], owned: t.in_garage, last: t.last_battle_time || 0,
+      s:{ ...t.all, mastery: mast[t.tank_id] || 0, mastery2: mast2[t.tank_id] || 0 } }));
     const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
     const player = { ...info[id].statistics.all, mastery: sum(mast), mastery2: sum(mast2) };
-    data = { nick: info[id].nickname, player, tanks };
+    const garage = tanks.some(t => t.owned === true || t.owned === false);
+    data = { nick: info[id].nickname, player, tanks, garage };
     store.set('nick', data.nick);                       // dernier joueur affiché sur cet appareil
     store.set('cache_' + data.nick.toLowerCase(), { t:Date.now(), data });
     const added = usePlayer(data.nick);
     if(added) note2 = added + ' mission(s) de clan ajoutée(s). ';
     const p = data.player;
     msg.className='msg';
-    msg.textContent = note2 + `${data.nick} : ${p.battles} batailles, ${pct(p.wins/p.battles)} de victoires, ${Math.round(p.damage_dealt/p.battles)} dégâts moyens, ${tanks.length} chars joués.`;
+    msg.textContent = note2 + `${data.nick} : ${p.battles} batailles, ${pct(p.wins/p.battles)} de victoires, ${Math.round(p.damage_dealt/p.battles)} dégâts moyens, ${tanks.length} chars joués` +
+      (garage ? `, dont ${tanks.filter(t => t.owned).length} dans le garage.` : '.');
+    showLogin();
     if(!store.get('clan', null)) loadClan(appid, id);
     render();
   }catch(e){ msg.className='msg err'; msg.textContent = e.message || String(e); }
@@ -394,8 +416,14 @@ function battlesNeeded(t, m){
   const left = Math.max(0, m.target - (m.done || 0));
   return left / Math.max(rate(t, kind.stat) * (kind.share || 1), 1e-9);
 }
+function available(t){
+  if(hidden.has(t.id)) return false;
+  if(data.garage) return t.owned !== false;          // connecté : le garage fait foi
+  const days = +store.get('recent', 0);              // sinon : chars joués récemment
+  return !days || !t.last || t.last * 1000 > Date.now() - days * 864e5;
+}
 function eligible(t, m){
-  return !hidden.has(t.id) && t.tier >= m.tmin && t.tier <= m.tmax
+  return available(t) && t.tier >= m.tmin && t.tier <= m.tmax
       && (!m.types.length || m.types.includes(t.type)) && (!m.nation || t.nation === m.nation);
 }
 
@@ -534,12 +562,50 @@ document.addEventListener('change', e => {
 });
 $id('b-load').addEventListener('click', load);
 $id('nick').addEventListener('keydown', e => { if(e.key === 'Enter') load(); });
+$id('f-recent').addEventListener('change', () => { store.set('recent', +$id('f-recent').value); render(); });
+
+/* ---------------- Connexion Wargaming (OpenID) ----------------
+   Le joueur se connecte sur le site de Wargaming, qui renvoie ici un jeton
+   (valable environ 2 semaines) permettant de voir quels chars sont au garage.
+   Le mot de passe n'est jamais vu par cette page. */
+function token(nick){
+  const t = store.get('tok_' + nick.trim().toLowerCase(), null);
+  return t && t.exp > Date.now() + 60e3 ? t.token : null;
+}
+function showLogin(){
+  const nick = $id('nick').value.trim(), t = nick && store.get('tok_' + nick.toLowerCase(), null);
+  $id('m-login').textContent = t && t.exp > Date.now()
+    ? `Connecté (${nick}) jusqu'au ${new Date(t.exp).toLocaleDateString('fr')} : seuls les chars du garage sont proposés.`
+    : 'Pour ne garder que les chars de ton garage (ceux vendus disparaissent).';
+  $id('b-login').textContent = t && t.exp > Date.now() ? 'Se reconnecter' : 'Connexion Wargaming';
+}
+$id('b-login').addEventListener('click', () => {
+  const appid = $id('appid').value.trim();
+  if(!appid){ $id('m-login').textContent = 'Il manque d\'abord la clé Wargaming.'; $id('d-key').open = true; return; }
+  store.set('appid', appid);
+  const back = location.origin + location.pathname;
+  location.href = 'https://api.worldoftanks.eu/wot/auth/login/?application_id=' + encodeURIComponent(appid)
+    + '&redirect_uri=' + encodeURIComponent(back);
+});
+function readLoginReturn(){
+  const q = new URLSearchParams(location.search);
+  if(!q.get('status')) return '';
+  history.replaceState(null, '', location.pathname);
+  if(q.get('status') !== 'ok' || !q.get('access_token') || !q.get('nickname')) return 'Connexion Wargaming annulée.';
+  const nick = q.get('nickname');
+  store.set('tok_' + nick.toLowerCase(), { token:q.get('access_token'), exp:(+q.get('expires_at') || 0) * 1000 });
+  store.set('nick', nick);
+  return 'Connecté à Wargaming : ' + nick + '. ';
+}
 
 /* ---------------- Démarrage ---------------- */
 initForm();
 const note = readShareLink();
+const loginNote = readLoginReturn();
 $id('nick').value = store.get('nick', '');
 $id('appid').value = store.get('appid', '');
+$id('f-recent').value = String(store.get('recent', 0));
+showLogin();
 showClan();
 if(store.get('nick', '')) usePlayer(store.get('nick', ''));
 const cache = who ? store.get('cache_' + who, null) : null;
@@ -550,6 +616,7 @@ if(cache && cache.data){
 }
 if(note){ $id('m-load').className = 'msg ok'; $id('m-load').textContent = note + (store.get('nick','') ? '' : 'Écris ton pseudo puis « Charger les stats ».'); }
 render();
+if(loginNote){ $id('m-login').textContent = loginNote; if(/^Connecté/.test(loginNote)) load(); }
 </script>
 </body>
 </html>
