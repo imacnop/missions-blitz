@@ -219,7 +219,7 @@ function usePlayer(nick){
   let added = 0;
   if(pend && who){
     const have = new Set(missions.map(mkey));
-    for(const m of pend) if(KINDS[m.kind] && !have.has(mkey(m))){ missions.push({ ...m, done:0 }); added++; }
+    for(const m of pend) if(KINDS[m.kind] && !have.has(mkey(m))){ missions.push({ ...m, done: Math.max(0, +m.done || 0) }); added++; }
     store.set('pending', null); saveM();
   }
   $id('m-title').textContent = who ? '2. Missions de ' + nick.trim() : '2. Missions';
@@ -240,7 +240,7 @@ function readShareLink(){
       const shared = JSON.parse(b64d(h.get('m')));
       if(Array.isArray(shared)){
         store.set('pending', shared.filter(m => KINDS[m.kind]));   // ajoutées au prochain joueur chargé
-        note += shared.length + ' mission(s) de clan reçue(s) : elles s\'ajouteront à TES missions. ';
+        note += shared.length + ' mission(s) reçue(s) : elles s\'ajoutent à TES missions. ';
       }
     }catch(e){ note += 'Lien de missions abîmé. '; }
   }
@@ -348,7 +348,7 @@ async function load(){
     store.set('nick', data.nick);                       // dernier joueur affiché sur cet appareil
     store.set('cache_' + data.nick.toLowerCase(), { t:Date.now(), data });
     const added = usePlayer(data.nick);
-    if(added) note2 = added + ' mission(s) de clan ajoutée(s). ';
+    if(added) note2 = added + ' mission(s) ajoutée(s). ';
     const p = data.player;
     msg.className='msg';
     msg.textContent = note2 + `${data.nick} : ${p.battles} batailles, ${pct(p.wins/p.battles)} de victoires, ${Math.round(p.damage_dealt/p.battles)} dégâts moyens, ${tanks.length} chars joués` +
