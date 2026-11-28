@@ -109,6 +109,8 @@ a{color:var(--accent)}
       <div class="chips" id="f-types"></div>
       <label for="f-nation">Nation</label>
       <select id="f-nation"></select>
+      <label for="f-mode">Mode de jeu</label>
+      <select id="f-mode"></select>
       <label for="f-name">Nom (facultatif)</label>
       <input id="f-name" placeholder="ex. étape 4">
       <label for="f-cat">Catégorie</label>
@@ -147,20 +149,28 @@ const store = {
    stat : champ des stats Wargaming ; one : condition dans UNE bataille. */
 const KINDS = {
   damage:   { label:'Infliger des dégâts (au total)',          stat:'damage_dealt', unit:'dégâts' },
-  damage1:  { label:'Infliger X dégâts en une bataille',       stat:'damage_dealt', unit:'dégâts', one:true },
-  wins:     { label:'Gagner des batailles',                     stat:'wins',         unit:'victoires' },
-  battles:  { label:'Jouer des batailles',                      stat:'battles',      unit:'batailles' },
+  damage1:  { label:'Infliger X dégâts en une bataille',       stat:'damage_dealt', unit:'dégâts', one:true, shape:2.5 },
+  xp:       { label:'Recevoir de l\'EXP, hors multiplicateurs (au total)', stat:'xp', unit:'EXP' },
+  xp1:      { label:'Recevoir X d\'EXP en une bataille',         stat:'xp',           unit:'EXP', one:true, shape:3 },
+  top3:     { label:'Être dans les 3 meilleurs de ton équipe en dégâts', stat:'top3', unit:'batailles' },
+  top2:     { label:'Être dans les 2 meilleurs de ton équipe en dégâts', stat:'top2', unit:'batailles' },
+  wins:     { label:'Remporter des batailles',                  stat:'wins',         unit:'victoires' },
+  streak:   { label:'Remporter X batailles consécutives',       stat:'wins',         unit:'victoires d\'affilée', one:true, streak:true },
+  battles:  { label:'Disputer des batailles',                   stat:'battles',      unit:'batailles' },
   frags:    { label:'Détruire des chars (au total)',            stat:'frags',        unit:'chars détruits' },
   frags1:   { label:'Détruire X chars en une bataille',         stat:'frags',        unit:'chars détruits', one:true },
+  mastery:  { label:'Gagner des insignes de maîtrise (Classe III ou mieux)', stat:'mastery', unit:'insignes' },
   spotted:  { label:'Repérer des chars (au total)',             stat:'spotted',      unit:'chars repérés' },
-  xp:       { label:'Gagner de l\'expérience (au total)',       stat:'xp',           unit:'XP' },
   survived: { label:'Survivre à des batailles',                 stat:'survived_battles', unit:'survies' },
   winsurv:  { label:'Gagner en survivant',                      stat:'win_and_survived', unit:'victoires + survie' },
   hits:     { label:'Toucher des ennemis (nombre de coups)',    stat:'hits',         unit:'coups au but' },
 };
 const CATS = { clan:'Clan', pass:'Pass', jour:'Jour' };
 const catOf = m => m.cat != null ? m.cat : (m.clan ? 'clan' : '');
-const PCT_STATS = ['wins','survived_battles','win_and_survived'];
+const MODES = { '':'', supremacy:'Suprématie', impromptu:'Impromptue', ranked:'Batailles cotées', platoon:'En peloton' };
+const PCT_STATS = ['wins','survived_battles','win_and_survived','top3','top2','mastery'];
+// Dégâts moyens d'un joueur moyen par tier (ordre de grandeur), pour estimer « meilleurs de l'équipe ».
+const REF_DMG = [0,150,250,350,480,650,850,1050,1350,1650,2000];
 const TYPES = { lightTank:'Léger', mediumTank:'Moyen', heavyTank:'Lourd', 'AT-SPG':'Chasseur' };
 const NATIONS = { '':'Toutes', ussr:'URSS', germany:'Allemagne', usa:'USA', uk:'Royaume-Uni', france:'France',
   china:'Chine', japan:'Japon', european:'Europe', other:'Autres' };
@@ -282,14 +292,21 @@ async function load(){
     const found = await api('account/list/', { application_id:appid, search:nick, type:'exact' });
     if(!found.length) throw new Error('Joueur « '+nick+' » introuvable sur le serveur EU.');
     const id = found[0].account_id;
-    const [info, stats, veh] = await Promise.all([
+    const [info, stats, veh, ach] = await Promise.all([
       api('account/info/', { application_id:appid, account_id:id, fields:'nickname,statistics.all' }),
       api('tanks/stats/',  { application_id:appid, account_id:id, fields:'tank_id,all' }),
-      vehicles(appid)
+      vehicles(appid),
+      api('tanks/achievements/', { application_id:appid, account_id:id,
+        fields:'tank_id,achievements' }).catch(() => ({}))
     ]);
+    // Insignes de maîtrise Classe III ou mieux, par char.
+    const mast = {};
+    for(const a of (ach[id] || [])){ const x = a.achievements || {};
+      mast[a.tank_id] = (x.markOfMastery||0) + (x.markOfMasteryI||0) + (x.markOfMasteryII||0) + (x.markOfMasteryIII||0); }
     const tanks = (stats[id] || []).filter(t => veh[t.tank_id] && t.all.battles > 0).map(t => ({
-      id:t.tank_id, ...veh[t.tank_id], s:t.all }));
-    data = { nick: info[id].nickname, player: info[id].statistics.all, tanks };
+      id:t.tank_id, ...veh[t.tank_id], s:{ ...t.all, mastery: mast[t.tank_id] || 0 } }));
+    const player = { ...info[id].statistics.all, mastery: Object.values(mast).reduce((a, b) => a + b, 0) };
+    data = { nick: info[id].nickname, player, tanks };
     store.set('nick', data.nick);                       // dernier joueur affiché sur cet appareil
     store.set('cache_' + data.nick.toLowerCase(), { t:Date.now(), data });
     const added = usePlayer(data.nick);
@@ -308,10 +325,24 @@ async function load(){
 const K = 15;
 function rate(t, stat){
   if(stat === 'battles') return 1;
+  if(stat === 'top3') return topChance(t, 3);
+  if(stat === 'top2') return topChance(t, 2);
   const p = data.player;
-  const pr = (p[stat] || 0) / Math.max(1, p.battles);
+  let pr = (p[stat] || 0) / Math.max(1, p.battles);
+  // Dégâts, EXP et coups grandissent avec le tier : on ramène ta moyenne au tier du char.
+  if(TIER_SCALED.includes(stat)) pr *= REF_DMG[t.tier] / refTier();
   const k = PCT_STATS.includes(stat) ? 40 : K;   // les % de victoire dépendent beaucoup de la chance
   return ((t.s[stat] || 0) + k * pr) / (t.s.battles + k);
+}
+const TIER_SCALED = ['damage_dealt', 'xp', 'hits'];
+let _refTier = null, _refFor = null;
+function refTier(){   // dégâts « de référence » moyens des tiers que tu joues
+  if(_refFor !== data){
+    let b = 0, s = 0;
+    for(const t of data.tanks){ b += t.s.battles; s += t.s.battles * REF_DMG[t.tier]; }
+    _refTier = b ? s / b : 1000; _refFor = data;
+  }
+  return _refTier;
 }
 // Dégâts dans une bataille ≈ loi Gamma (forme 2,5) ; kills ≈ loi de Poisson.
 function gammaQ(k, x){           // P(X ≥ x) pour une Gamma(k, 1)
@@ -326,14 +357,26 @@ function lgamma(z){ const g=[76.18009172947146,-86.50532032941677,24.01409824083
   let y=z, t=z+5.5; t -= (z+0.5)*Math.log(t); let s=1.000000000190015; for(const c of g) s += c/++y; return -t + Math.log(2.5066282746310005*s/z); }
 function poissonAtLeast(l, n){ let p = 0, t = Math.exp(-l); for(let i=0;i<n;i++){ p += t; t *= l/(i+1); } return Math.max(0, 1 - p); }
 
+/* Chance d'être parmi les N meilleurs (en dégâts) des 7 joueurs de l'équipe :
+   N/7 pour un joueur moyen, plus si tes dégâts dépassent ceux d'un joueur moyen du tier. */
+function topChance(t, N){
+  const r = Math.max(0.05, rate(t, 'damage_dealt') / REF_DMG[t.tier]);
+  const a = Math.log((N/7) / (1 - N/7));
+  return 1 / (1 + Math.exp(-(a + 2.5 * Math.log(r))));
+}
 function chancePerBattle(t, m){
   const kind = KINDS[m.kind], mean = rate(t, kind.stat);
-  if(kind.stat === 'damage_dealt') return gammaQ(2.5, m.target * 2.5 / Math.max(mean, 1));
+  if(kind.streak) return mean;                       // chance de gagner une bataille
+  if(kind.shape) return gammaQ(kind.shape, m.target * kind.shape / Math.max(mean, 1));
   return poissonAtLeast(mean, m.target);
 }
 // Nombre de batailles estimé pour finir la mission avec ce char.
 function battlesNeeded(t, m){
   const kind = KINDS[m.kind];
+  if(kind.streak){   // durée moyenne avant n victoires d'affilée
+    const p = Math.min(0.99, chancePerBattle(t, m)), n = m.target;
+    return (1 - Math.pow(p, n)) / ((1 - p) * Math.pow(p, n));
+  }
   if(kind.one){ const p = chancePerBattle(t, m); return p > 1e-6 ? 1/p : Infinity; }
   const left = Math.max(0, m.target - (m.done || 0));
   return left / Math.max(rate(t, kind.stat), 1e-9);
@@ -347,13 +390,13 @@ function eligible(t, m){
 function $id(id){ return document.getElementById(id); }
 const pct = x => Math.round(x*100) + ' %';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtB = n => !isFinite(n) ? '—' : n < 1.5 ? '≈ 1' : '≈ ' + Math.ceil(n);
+const fmtB = n => !isFinite(n) || n > 9999 ? '—' : n < 1.5 ? '≈ 1' : '≈ ' + Math.ceil(n);
 const title = m => { const k = KINDS[m.kind]; return (m.name ? esc(m.name) + ' — ' : '') + esc(k.one ? k.label.replace('X', m.target.toLocaleString('fr')) : k.label); };
 
 function condText(m){
   const t = m.tmin === m.tmax ? 'tier ' + ROMAN[m.tmin] : `tiers ${ROMAN[m.tmin]}–${ROMAN[m.tmax]}`;
   const ty = m.types.length ? m.types.map(x => TYPES[x]).join(', ') : 'tous types';
-  return `${t} · ${ty}${m.nation ? ' · ' + NATIONS[m.nation] : ''}`;
+  return `${t} · ${ty}${m.nation ? ' · ' + NATIONS[m.nation] : ''}${m.mode ? ' · ' + MODES[m.mode] : ''}`;
 }
 
 function renderMissions(){
@@ -407,7 +450,8 @@ function renderAdvice(){
       .sort((a, b) => a.b - b.b).slice(0, 6);
     html += `<div class="mission"><div class="mtitle">${title(m)}</div><div class="mcond">${condText(m)}</div>`;
     if(!list.length){ html += '<div class="empty">Aucun char joué ne remplit ces conditions.</div></div>'; continue; }
-    html += `<table><tr><th>Char</th><th class="num">${k.one ? 'Chance / bataille' : 'Moy. / bataille'}</th><th class="num">Batailles estimées</th><th></th></tr>
+    if(m.mode) html += `<div class="few">Les stats Wargaming mélangent tous les modes : classement valable, chiffres approximatifs pour ${esc(MODES[m.mode])}.</div>`;
+    html += `<table><tr><th>Char</th><th class="num">${k.streak ? 'Victoires' : k.one ? 'Chance / bataille' : PCT_STATS.includes(k.stat) && k.stat !== 'wins' ? 'Chance / bataille' : 'Moy. / bataille'}</th><th class="num">Batailles estimées</th><th></th></tr>
       ${list.map((x, i) => `<tr>
         <td>${i===0?'<span class="best">':''}<span class="tier">${ROMAN[x.t.tier]}</span>${esc(x.t.name)}${i===0?'</span>':''}
           ${x.t.s.battles < 30 ? `<div class="few">seulement ${x.t.s.battles} batailles</div>` : ''}</td>
@@ -437,6 +481,7 @@ function initForm(){
   $id('f-tmin').value = 1; $id('f-tmax').value = 10;
   $id('f-types').innerHTML = Object.entries(TYPES).map(([k, v]) => `<label class="chip"><input type="checkbox" value="${k}"> ${v}</label>`).join('');
   $id('f-nation').innerHTML = Object.entries(NATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $id('f-mode').innerHTML = Object.entries(MODES).map(([k, v]) => `<option value="${k}">${v || 'Tous / normal'}</option>`).join('');
   $id('f-type').addEventListener('change', () => { $id('f-done').disabled = !!KINDS[$id('f-type').value].one; });
 }
 
@@ -452,7 +497,8 @@ $id('b-add').addEventListener('click', () => {
   const kind = $id('f-type').value;
   missions.push({ kind, target, done: KINDS[kind].one ? 0 : (parseInt($id('f-done').value, 10) || 0), tmin, tmax,
     types: [...document.querySelectorAll('#f-types input:checked')].map(x => x.value),
-    nation: $id('f-nation').value, name: $id('f-name').value.trim(), cat: $id('f-cat').value });
+    nation: $id('f-nation').value, name: $id('f-name').value.trim(), cat: $id('f-cat').value, mode: $id('f-mode').value });
+  $id('f-mode').value = '';
   saveM();
   $id('f-target').value = ''; $id('f-done').value = 0; $id('f-name').value = '';
   document.querySelectorAll('#f-types input').forEach(x => x.checked = false);
