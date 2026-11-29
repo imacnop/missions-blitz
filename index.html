@@ -190,6 +190,13 @@ const KINDS = {
   survived: { label:'Survivre à des batailles',                 stat:'survived_battles', unit:'survies' },
   winsurv:  { label:'Gagner en survivant',                      stat:'win_and_survived', unit:'victoires + survie' },
   hits:     { label:'Toucher des ennemis (nombre de coups)',    stat:'hits',         unit:'coups au but' },
+  frags8:   { label:'Détruire des chars de tier VIII ou plus',  stat:'frags8p',      unit:'chars détruits' },
+  capture:  { label:'Gagner des points de capture',             stat:'capture_points', unit:'points de capture' },
+  defense:  { label:'Réinitialiser des points de capture (défendre la base)', stat:'dropped_capture_points', unit:'points réinitialisés' },
+  // L'API ne compte pas les chenilles détruites : on estime avec les coups au but
+  // (environ 1 coup sur 10 casse les chenilles d'un ennemi pas encore immobilisé).
+  tracks:   { label:'Détruire les chenilles de chars ennemis différents', stat:'hits', unit:'chars immobilisés', share:0.10,
+              note:'Estimation : l\'API ne compte pas les chenilles, on se base sur tes coups au but. Vise le bas des roues, avec un canon à gros calibre ou à tir rapide.' },
 };
 const CATS = { clan:'Clan', pass:'Pass', jour:'Jour' };
 const catOf = m => m.cat != null ? m.cat : (m.clan ? 'clan' : '');
@@ -505,7 +512,8 @@ function renderAdvice(){
       .sort((a, b) => a.b - b.b).slice(0, 6);
     html += `<div class="mission"><div class="mtitle">${title(m)}</div><div class="mcond">${condText(m)}</div>`;
     if(!list.length){ html += '<div class="empty">Aucun char joué ne remplit ces conditions.</div></div>'; continue; }
-    if(k.share) html += `<div class="few">Estimation : l'API ne dit pas quels types de chars tu détruis, on compte la part habituelle de ce type dans l'équipe adverse.</div>`;
+    if(k.note) html += `<div class="few">${esc(k.note)}</div>`;
+    else if(k.share) html += `<div class="few">Estimation : l'API ne dit pas quels types de chars tu détruis, on compte la part habituelle de ce type dans l'équipe adverse.</div>`;
     if(m.mode) html +=`<div class="few">Les stats Wargaming mélangent tous les modes : classement valable, chiffres approximatifs pour ${esc(MODES[m.mode])}.</div>`;
     html += `<table><tr><th>Char</th><th class="num">${k.streak ? 'Victoires' : k.one ? 'Chance / bataille' : PCT_STATS.includes(k.stat) && k.stat !== 'wins' ? 'Chance / bataille' : 'Moy. / bataille'}</th><th class="num">Batailles estimées</th><th></th></tr>
       ${list.map((x, i) => `<tr>
